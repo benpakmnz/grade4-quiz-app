@@ -1,6 +1,7 @@
 // הופך את הנתונים הגולמיים של משתמש מ-Firebase (english/users/<uid>) לנתונים לתצוגה בלוח הבקרה
 import { TARGET_PER_CATEGORY } from './categories';
 import { allCategories } from './subjects';
+import { applyResetsToStats, doneResets } from '../utils/statsResets';
 
 const parseJSON = (value, fallback) => {
   if (typeof value !== 'string') return fallback;
@@ -50,7 +51,8 @@ export const parseUser = (uid, raw = {}) => {
   const profile = raw.profile || {};
   const data = raw.progress?.data || {};
   const userData = parseJSON(data.english_userData, {}) || {};
-  const stats = parseJSON(data.english_categoryStats, {}) || {};
+  // מי שעוד לא נכנס/ה מאז איפוס לקראת מבחן חדש - מוצג/ת כבר אחרי האיפוס
+  const stats = applyResetsToStats(parseJSON(data.english_categoryStats, {}) || {}, doneResets(data.english_statsResets));
   const mistakes = parseJSON(data.english_mistakes, []);
 
   const perCategory = allCategories.map(cat => {

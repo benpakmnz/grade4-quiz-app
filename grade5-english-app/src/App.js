@@ -32,6 +32,7 @@ import {
 } from './data/subjects';
 import { notifyLocalChange } from './services/cloudSync';
 import { emailToUsername } from './utils/username';
+import { runStatsResets } from './utils/statsResets';
 import {
   Box,
   Text,
@@ -174,7 +175,9 @@ function App({ authUser = null, cloudEnabled = false, syncError = null, isAdmin 
 
   // Load data from localStorage on mount
   useEffect(() => {
-    
+    // איפוס אחוזי ההצלחה לקראת מבחן חדש (פעם אחת; הנקודות נשמרות) - ראו utils/statsResets.js
+    runStatsResets();
+
     const savedScore = localStorage.getItem('english_score');
     const savedStreak = localStorage.getItem('english_streak');
     const savedQuestionCount = localStorage.getItem('english_questionCount');
