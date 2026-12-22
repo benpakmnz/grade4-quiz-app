@@ -87,8 +87,9 @@ const SetPicture = ({ emoji, groups, perGroup, highlight }) => (
 );
 
 // ---------- ישר המספרים ----------
-const NumberLine = ({ ticks, labels = {}, arrow }) => {
-  const W = 340;
+const NumberLine = ({ ticks, labels = {}, arrow, small }) => {
+  // בכפתור תשובה (small) - ישר קצר יותר, כדי שהמספרים לא ייצאו זעירים
+  const W = small ? 240 : 340;
   const pad = 26;
   const y = 50;
   const x = (i) => pad + (i * (W - 2 * pad)) / ticks;
@@ -127,13 +128,18 @@ const Sequence = ({ items }) => (
 );
 
 // ---------- מצולעים ----------
-const Polygon = ({ points, labels = [], highlight = [], sideLabels = [] }) => {
+const Polygon = ({ points, labels = [], highlight = [], sideLabels = [], diagonals = false }) => {
   const n = points.length;
   const cx = points.reduce((s, p) => s + p[0], 0) / n;
   const cy = points.reduce((s, p) => s + p[1], 0) / n;
   return (
     <svg viewBox="-12 -12 124 116" className="mv-polygon" role="img" aria-label="מצולע" dir="ltr">
       <polygon points={points.map(p => p.join(',')).join(' ')} fill="#e0f2fe" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+      {/* אלכסונים (במרובע): AC ו-BD, בקו מקווקו */}
+      {diagonals && n === 4 && [[0, 2], [1, 3]].map(([i, j]) => (
+        <line key={`d${i}`} x1={points[i][0]} y1={points[i][1]} x2={points[j][0]} y2={points[j][1]}
+          stroke={HIGHLIGHT[1]} strokeWidth="1.8" strokeDasharray="4 3" strokeLinecap="round" />
+      ))}
       {highlight.map((i, k) => {
         const a = points[i];
         const b = points[(i + 1) % n];

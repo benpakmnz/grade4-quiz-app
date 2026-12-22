@@ -941,6 +941,122 @@ const mixedQuestion = () => {
 };
 
 // ======================================================================
+// שברים על ישר המספרים
+// ======================================================================
+/** ישר מספרים מ-0 עד wholes, כל שלם מחולק ל-d חלקים שווים (החץ - אחרי arrow קפיצות מ-0) */
+export const fractionLineVisual = (d, wholes, arrow) => ({
+  type: 'numberLine',
+  ticks: d * wholes,
+  labels: Object.fromEntries(Array.from({ length: wholes + 1 }, (_, w) => [w * d, String(w)])),
+  ...(arrow === undefined ? {} : { arrow })
+});
+
+const PARTS_NAME = { 2: 'חצאים', 3: 'שלישים', 4: 'רבעים', 5: 'חמישיות', 6: 'שישיות', 8: 'שמיניות', 10: 'עשיריות' };
+
+const fractionLineQuestion = () => {
+  const type = pick(['which', 'which', 'which', 'pickLine', 'pickLine', 'jump', 'between', 'closer']);
+
+  if (type === 'which') {
+    const d = pick([2, 3, 4, 5, 6, 8, 10]);
+    const wholes = d >= 8 ? pick([1, 2]) : pick([1, 2, 3]);
+    let k = rnd(1, d * wholes - 1);
+    if (k % d === 0) k += 1;
+    const beyond = k > d;
+    const asMixed = beyond && Math.random() < 0.5;
+    const w = Math.floor(k / d);
+    const answer = asMixed ? toMixed(k, d) : frac(k, d);
+    const candidates = asMixed
+      ? [toMixed(k + 1, d), toMixed(k - 1, d), toMixed(k, d * wholes), `${w} ${frac(k % d, d * wholes)}`, toMixed(k + d, d), toMixed(k - d, d)]
+      : [frac(k, d * wholes), frac(k + 1, d), k > 1 ? frac(k - 1, d) : null, frac(k, d + 1), d > 2 ? frac(k, d - 1) : null, frac(k + 2, d), frac(k, d + 2)];
+    return {
+      kind: 'mc',
+      label: 'שבר על ישר המספרים',
+      prompt: !beyond ? 'איזה שבר מסמן החץ?' : asMixed ? 'איזה מספר מעורב מסמן החץ?' : 'איזה שבר מדומה מסמן החץ?',
+      visual: fractionLineVisual(d, wholes, k),
+      options: withDistractors(answer, shuffle(candidates)),
+      answer,
+      explanation: `כל שלם (למשל מ-0 עד 1) מחולק ל-${d} חלקים שווים, ולכן כל קפיצה היא ${frac(1, d)}.\nהחץ נמצא ${k} קפיצות אחרי 0: ${frac(k, d)}` +
+        (beyond ? `\n${frac(k, d)} = ${toMixed(k, d)} (${w} שלמים ועוד ${frac(k % d, d)})` : '')
+    };
+  }
+
+  if (type === 'pickLine') {
+    const d = pick([3, 4, 5, 6, 8]);
+    const k = rnd(1, d - 1);
+    const answer = frac(k, d);
+    const sameValue = (n, p) => n * d === k * p;
+    const others = [[d - k, d], [k + 1, d], [k - 1, d], [k, d + 1], [k, d - 1], [k, d + 2]]
+      .filter(([n, p]) => n >= 1 && n < p && !sameValue(n, p));
+    const opts = [{ key: answer, v: fractionLineVisual(d, 1, k) }];
+    shuffle(others).forEach(([n, p]) => {
+      const key = frac(n, p);
+      if (opts.length < 4 && !opts.some(o => o.key === key)) opts.push({ key, v: fractionLineVisual(p, 1, n) });
+    });
+    const chosen = shuffle(opts);
+    return {
+      kind: 'mc',
+      label: 'שבר על ישר המספרים',
+      prompt: `באיזה ישר החץ מראה על ${answer}?`,
+      options: chosen.map(o => o.key),
+      optionVisuals: Object.fromEntries(chosen.map(o => [o.key, o.v])),
+      answer,
+      explanation: `${answer}: הישר בין 0 ל-1 מחולק ל-${d} חלקים שווים (המכנה),\nוהחץ נמצא אחרי ${k} קפיצות (המונה).`
+    };
+  }
+
+  if (type === 'jump') {
+    const d = pick([3, 4, 5, 6, 8]);
+    const wholes = pick([1, 2]);
+    const answer = frac(1, d);
+    return {
+      kind: 'mc',
+      label: 'כמה שווה קפיצה?',
+      prompt: 'כמה שווה כל קפיצה (מסימן לסימן) בישר המספרים?',
+      visual: fractionLineVisual(d, wholes),
+      options: withDistractors(answer, shuffle([frac(1, d + 1), frac(1, d - 1), frac(1, d * wholes), frac(1, d * wholes + 1), String(d)])),
+      answer,
+      explanation: `בין 0 ל-1 יש ${d} קפיצות שוות. סופרים רווחים, לא קווים!\nלכן כל קפיצה היא ${frac(1, d)} - כלומר הישר מחולק ל${PARTS_NAME[d]}.`
+    };
+  }
+
+  if (type === 'between') {
+    const d = pick([2, 3, 4, 5, 6, 8]);
+    const w = rnd(1, 5);
+    const r = rnd(1, d - 1);
+    const n = w * d + r;
+    const between = (a) => `בין ${a} ל-${a + 1}`;
+    return {
+      kind: 'mc',
+      label: 'בין אילו שלמים?',
+      prompt: `בין אילו שני מספרים שלמים נמצא ${frac(n, d)} על ישר המספרים?`,
+      options: [w - 1, w, w + 1, w + 2].map(between),
+      fixedOrder: true,
+      optionsHebrew: true,
+      answer: between(w),
+      explanation: `${n} : ${d} = ${w} ושארית ${r}, ולכן ${frac(n, d)} = ${w} ${frac(r, d)}.\nזה יותר מ-${w} ופחות מ-${w + 1}.`
+    };
+  }
+
+  // closer: קרוב יותר ל-0 או ל-1?
+  const d = pick([4, 5, 6, 8, 10]);
+  const k = rnd(1, d - 1);
+  const answer = 2 * k < d ? 'ל-0' : 2 * k > d ? 'ל-1' : 'בדיוק באמצע';
+  return {
+    kind: 'mc',
+    label: 'קרוב ל-0 או ל-1?',
+    prompt: `השבר ${frac(k, d)} קרוב יותר ל-0 או ל-1?`,
+    options: ['ל-0', 'בדיוק באמצע', 'ל-1'],
+    fixedOrder: true,
+    optionsHebrew: true,
+    answer,
+    explanation: `באמצע בין 0 ל-1 נמצא החצי. ב${PARTS_NAME[d]}, חצי הוא ${d % 2 === 0 ? frac(d / 2, d) : `${d / 2} חלקים`}.\n` +
+      (answer === 'ל-0' ? `${frac(k, d)} פחות מחצי, ולכן קרוב יותר ל-0.`
+        : answer === 'ל-1' ? `${frac(k, d)} יותר מחצי, ולכן קרוב יותר ל-1.`
+          : `${frac(k, d)} הוא בדיוק חצי - באמצע בין 0 ל-1.`)
+  };
+};
+
+// ======================================================================
 // שאלות מילוליות בשברים
 // ======================================================================
 const FRACTION_WORDS = [
@@ -981,6 +1097,8 @@ export const SHAPES = {
   trapezoid: { name: 'טרפז', points: [[30, 20], [70, 20], [95, 75], [5, 75]] },
   rightTrapezoid: { name: 'טרפז ישר-זווית', points: [[10, 20], [60, 20], [92, 75], [10, 75]] },
   rhombus: { name: 'מעוין', points: [[50, 5], [82, 42], [50, 79], [18, 42]] },
+  rectangle2: { name: 'מלבן', points: [[28, 6], [72, 6], [72, 90], [28, 90]] },
+  parallelogram2: { name: 'מקבילית', points: [[5, 35], [75, 35], [95, 70], [25, 70]] },
   quadrilateral: { name: 'מרובע', points: [[39, 45], [84, 8], [79, 64], [18, 82]] },
   rightTriangle: { name: 'משולש ישר-זווית', points: [[15, 12], [15, 80], [88, 80]] },
   hexagon: { name: 'משושה', points: [[30, 8], [70, 8], [92, 45], [70, 82], [30, 82], [8, 45]] }
@@ -1027,7 +1145,10 @@ export const countRightAngles = (shape) => {
   return c;
 };
 
-const polygonVisual = (key, highlight = []) => ({ type: 'polygon', points: SHAPES[key].points, labels: LETTERS.slice(0, SHAPES[key].points.length), highlight });
+const polygonVisual = (key, highlight = [], diagonals = false) => ({
+  type: 'polygon', points: SHAPES[key].points, labels: LETTERS.slice(0, SHAPES[key].points.length), highlight,
+  ...(diagonals ? { diagonals: true } : {})
+});
 
 const RELATION_DIRECTION = ['מקבילות', 'מאונכות', 'לא מקבילות ולא מאונכות'];
 
@@ -1341,6 +1462,179 @@ const areaPerimeterQuestion = () => {
 };
 
 // ======================================================================
+// גאומטריה: משפחת המרובעים ואלכסונים
+// ======================================================================
+const QUAD_NAMES = ['ריבוע', 'מלבן', 'מקבילית', 'טרפז'];
+export const QUAD_OF = {
+  square: 'ריבוע', rectangle: 'מלבן', rectangle2: 'מלבן', parallelogram: 'מקבילית', parallelogram2: 'מקבילית',
+  trapezoid: 'טרפז', rightTrapezoid: 'טרפז'
+};
+const QUAD_WHY = {
+  'ריבוע': 'יש לו 4 צלעות שוות ו-4 זוויות ישרות. ריבוע הוא גם מלבן וגם מקבילית - אבל השם המדויק ביותר הוא ריבוע.',
+  'מלבן': 'יש לו 4 זוויות ישרות, אבל לא כל הצלעות שוות. מלבן הוא גם מקבילית - אבל השם המדויק ביותר הוא מלבן.',
+  'מקבילית': 'יש לה שני זוגות של צלעות נגדיות מקבילות, אבל אין לה זוויות ישרות.',
+  'טרפז': 'יש לו רק זוג אחד של צלעות מקבילות.'
+};
+
+const diagonalVectors = (shape) => {
+  const [a, b, c, d] = shape.points;
+  return [[c[0] - a[0], c[1] - a[1]], [d[0] - b[0], d[1] - b[1]]];
+};
+export const diagonalsEqual = (shape) => {
+  const [u, v] = diagonalVectors(shape);
+  return Math.abs(Math.hypot(...u) - Math.hypot(...v)) < 1.5;
+};
+export const diagonalsPerpendicular = (shape) => {
+  const [u, v] = diagonalVectors(shape);
+  return Math.abs(angleBetween(u, v) - 90) < 3;
+};
+
+export const PROP_SQUARE = 'רק לריבוע';
+export const PROP_RECT_SQUARE = 'למלבן ולריבוע';
+export const PROP_ALL = 'למקבילית, למלבן ולריבוע';
+const PROP_NONE = 'לאף אחד מהם';
+export const QUAD_PROPERTIES = [
+  { text: 'שני זוגות של צלעות נגדיות מקבילות', who: PROP_ALL, why: 'זו ההגדרה של מקבילית - ומלבן וריבוע הם סוגים של מקבילית.' },
+  { text: 'הצלעות הנגדיות שוות זו לזו', who: PROP_ALL, why: 'בכל מקבילית הצלעות הנגדיות שוות - וגם במלבן ובריבוע, כי גם הם מקביליות.' },
+  { text: 'כל הצלעות שוות', who: PROP_SQUARE, why: 'במלבן ובמקבילית רק הצלעות הנגדיות שוות. 4 צלעות שוות - רק בריבוע.' },
+  { text: 'כל הזוויות ישרות', who: PROP_RECT_SQUARE, why: 'למלבן ולריבוע יש 4 זוויות ישרות. למקבילית - לא תמיד.' },
+  { text: 'האלכסונים שווים זה לזה', who: PROP_RECT_SQUARE, why: 'במלבן ובריבוע האלכסונים שווים. במקבילית "עקומה" אלכסון אחד ארוך מהשני.' },
+  { text: 'האלכסונים חוצים זה את זה', who: PROP_ALL, why: 'בכל מקבילית (וגם במלבן ובריבוע) האלכסונים נפגשים באמצע של שניהם.' },
+  { text: 'האלכסונים מאונכים זה לזה', who: PROP_SQUARE, why: 'רק בריבוע האלכסונים נפגשים בזווית ישרה. במלבן ובמקבילית - לא תמיד.' }
+];
+
+// תיאורים שמתאים להם בדיוק אחד מ-4 השמות
+const QUAD_DESCRIPTIONS = [
+  { text: 'כל הזוויות שלו ישרות, וכל הצלעות שלו שוות', answer: 'ריבוע' },
+  { text: 'כל הזוויות שלו ישרות, אבל לא כל הצלעות שלו שוות', answer: 'מלבן' },
+  { text: 'יש לו שני זוגות של צלעות מקבילות, ואין לו אף זווית ישרה', answer: 'מקבילית' },
+  { text: 'יש לו רק זוג אחד של צלעות מקבילות', answer: 'טרפז' },
+  { text: 'יש לו שני זוגות של צלעות מקבילות, והאלכסונים שלו שווים ומאונכים זה לזה', answer: 'ריבוע' },
+  { text: 'יש לו שני זוגות של צלעות מקבילות, והאלכסונים שלו שווים אבל לא מאונכים', answer: 'מלבן' },
+  { text: 'יש לו שני זוגות של צלעות מקבילות, והאלכסונים שלו לא שווים ולא מאונכים', answer: 'מקבילית' }
+];
+
+export const QUAD_FACTS = [
+  { text: 'כל ריבוע הוא מלבן', truth: true, why: 'לריבוע יש 4 זוויות ישרות, בדיוק כמו למלבן. הוא מלבן שכל הצלעות שלו שוות.' },
+  { text: 'כל מלבן הוא ריבוע', truth: false, why: 'למלבן לא חייבות להיות 4 צלעות שוות. למשל, מלבן של 5 על 3 הוא לא ריבוע.' },
+  { text: 'כל מלבן הוא מקבילית', truth: true, why: 'במלבן יש שני זוגות של צלעות נגדיות מקבילות - וזו ההגדרה של מקבילית.' },
+  { text: 'כל מקבילית היא מלבן', truth: false, why: 'למקבילית לא חייבות להיות זוויות ישרות, ולכן היא לא תמיד מלבן.' },
+  { text: 'כל ריבוע הוא מקבילית', truth: true, why: 'בריבוע יש שני זוגות של צלעות נגדיות מקבילות, ולכן הוא מקבילית.' },
+  { text: 'כל מקבילית היא ריבוע', truth: false, why: 'למקבילית לא חייבות להיות זוויות ישרות או 4 צלעות שוות.' },
+  { text: 'בכל מקבילית הצלעות הנגדיות שוות זו לזו', truth: true, why: 'זו תכונה של כל מקבילית (וגם של מלבן ושל ריבוע).' },
+  { text: 'בכל מקבילית יש 4 זוויות ישרות', truth: false, why: 'רק במלבן ובריבוע יש 4 זוויות ישרות. במקבילית "עקומה" אין אף זווית ישרה.' },
+  { text: 'בכל מלבן האלכסונים שווים זה לזה', truth: true, why: 'במלבן (וגם בריבוע) שני האלכסונים באותו אורך.' },
+  { text: 'בכל מלבן האלכסונים מאונכים זה לזה', truth: false, why: 'האלכסונים מאונכים רק בריבוע. במלבן "ארוך" הם נפגשים בזווית שאינה ישרה.' },
+  { text: 'בכל ריבוע האלכסונים מאונכים זה לזה', truth: true, why: 'בריבוע האלכסונים נפגשים בזווית ישרה, והם גם שווים זה לזה.' },
+  { text: 'בכל מקבילית האלכסונים חוצים זה את זה', truth: true, why: 'בכל מקבילית האלכסונים נפגשים באמצע של שניהם.' },
+  { text: 'בכל מקבילית האלכסונים שווים זה לזה', truth: false, why: 'האלכסונים שווים רק במלבן ובריבוע. במקבילית "עקומה" אלכסון אחד ארוך מהשני.' },
+  { text: 'בטרפז יש שני זוגות של צלעות מקבילות', truth: false, why: 'בטרפז יש רק זוג אחד של צלעות מקבילות, ולכן הוא לא מקבילית.' },
+  { text: 'בכל מרובע יש 2 אלכסונים', truth: true, why: 'מכל קודקוד יוצא אלכסון אחד, לקודקוד שמולו. בסך הכול יש 2 אלכסונים (AC ו-BD).' },
+  { text: 'אלכסון מחבר שני קודקודים סמוכים', truth: false, why: 'קטע בין קודקודים סמוכים הוא צלע. אלכסון מחבר שני קודקודים שאינם סמוכים.' }
+];
+
+const quadrilateralsQuestion = () => {
+  const type = pick(['identify', 'identify', 'who', 'who', 'fact', 'fact', 'describe', 'diagonalName', 'diagonals', 'diagonals']);
+
+  if (type === 'identify') {
+    const key = pick(['square', 'rectangle', 'rectangle2', 'parallelogram', 'parallelogram2', 'trapezoid', 'rightTrapezoid']);
+    const answer = QUAD_OF[key];
+    return {
+      kind: 'mc',
+      label: 'איזה מרובע?',
+      prompt: 'מה השם המדויק ביותר של המרובע?',
+      visual: polygonVisual(key),
+      options: QUAD_NAMES,
+      fixedOrder: true,
+      optionsHebrew: true,
+      answer,
+      explanation: `${answer}: ${QUAD_WHY[answer]}`
+    };
+  }
+
+  if (type === 'who') {
+    const p = pick(QUAD_PROPERTIES);
+    return {
+      kind: 'mc',
+      label: 'למי יש את התכונה?',
+      prompt: `לאילו מרובעים יש תמיד את התכונה: "${p.text}"?`,
+      options: [PROP_SQUARE, PROP_RECT_SQUARE, PROP_ALL, PROP_NONE],
+      fixedOrder: true,
+      optionsHebrew: true,
+      long: true,
+      answer: p.who,
+      explanation: p.why
+    };
+  }
+
+  if (type === 'fact') {
+    const f = pick(QUAD_FACTS);
+    return {
+      kind: 'mc',
+      label: 'נכון או לא נכון?',
+      prompt: `"${f.text}" - נכון או לא נכון?`,
+      options: ['נכון', 'לא נכון'],
+      fixedOrder: true,
+      optionsHebrew: true,
+      answer: f.truth ? 'נכון' : 'לא נכון',
+      explanation: f.why
+    };
+  }
+
+  if (type === 'describe') {
+    const dsc = pick(QUAD_DESCRIPTIONS);
+    return {
+      kind: 'mc',
+      label: 'איזה מרובע?',
+      prompt: `איזה מרובע מתאים לתיאור: "${dsc.text}"?`,
+      options: QUAD_NAMES,
+      fixedOrder: true,
+      optionsHebrew: true,
+      long: true,
+      answer: dsc.answer,
+      explanation: `${dsc.answer}: ${QUAD_WHY[dsc.answer]}`
+    };
+  }
+
+  if (type === 'diagonalName') {
+    const key = pick(['square', 'rectangle', 'rectangle2', 'parallelogram', 'parallelogram2', 'trapezoid', 'quadrilateral']);
+    const diagonal = pick(['AC', 'BD']);
+    return {
+      kind: 'mc',
+      label: 'מהו אלכסון?',
+      prompt: 'איזה קטע הוא אלכסון במרובע ABCD?',
+      visual: polygonVisual(key),
+      options: shuffle([diagonal, ...shuffle(['AB', 'BC', 'CD', 'DA']).slice(0, 3)]),
+      answer: diagonal,
+      explanation: `אלכסון מחבר שני קודקודים שאינם סמוכים. ${diagonal[0]} ו-${diagonal[1]} לא סמוכים, ולכן ${diagonal} הוא אלכסון.\nAB, BC, CD ו-DA מחברים קודקודים סמוכים - הם צלעות.`
+    };
+  }
+
+  // diagonals: האלכסונים בציור שווים? מאונכים?
+  const key = pick(['square', 'rectangle', 'rectangle2', 'parallelogram2']);
+  const shape = SHAPES[key];
+  const name = QUAD_OF[key];
+  const askEqual = Math.random() < 0.5;
+  const yes = askEqual ? diagonalsEqual(shape) : diagonalsPerpendicular(shape);
+  const why = askEqual
+    ? (yes ? `ב${name} האלכסונים תמיד שווים זה לזה.` : 'במקבילית שאין לה זוויות ישרות האלכסונים לא שווים: אחד ארוך מהשני.')
+    : (yes ? 'בריבוע האלכסונים תמיד מאונכים זה לזה - הם נפגשים בזווית ישרה.'
+      : name === 'מלבן' ? 'במלבן שאינו ריבוע האלכסונים לא מאונכים: הזווית ביניהם היא לא זווית ישרה.'
+        : 'במקבילית הזאת האלכסונים נפגשים בזווית שאינה ישרה, ולכן הם לא מאונכים.');
+  return {
+    kind: 'mc',
+    label: 'האלכסונים',
+    prompt: `ב${name} שבציור, האם האלכסונים ${askEqual ? 'שווים זה לזה' : 'מאונכים זה לזה'}?`,
+    visual: polygonVisual(key, [], true),
+    options: ['כן', 'לא'],
+    fixedOrder: true,
+    optionsHebrew: true,
+    answer: yes ? 'כן' : 'לא',
+    explanation: `${why}\nהאלכסונים (בקו מקווקו): AC ו-BD.`
+  };
+};
+
+// ======================================================================
 const GENERATORS = {
   mPlaceValue: placeValueQuestion,
   mNumberLine: numberLineQuestion,
@@ -1352,10 +1646,12 @@ const GENERATORS = {
   mFractionMeaning: fractionMeaningQuestion,
   mFractionAdd: fractionAddQuestion,
   mMixed: mixedQuestion,
+  mFractionLine: fractionLineQuestion,
   mFractionWords: fractionWordsQuestion,
   mPolygonSides: polygonSidesQuestion,
   mAngles: anglesQuestion,
-  mAreaPerimeter: areaPerimeterQuestion
+  mAreaPerimeter: areaPerimeterQuestion,
+  mQuadrilaterals: quadrilateralsQuestion
 };
 
 export const MATH_TOPIC_IDS = Object.keys(GENERATORS);
