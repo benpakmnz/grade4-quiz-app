@@ -1,6 +1,7 @@
 import {
   generateMathQuestion, MATH_TOPIC_IDS, isInputCorrect, toMixed, SHAPES,
-  countParallelPairs, countRightAngles, sidesParallel, sidesPerpendicular, angleType
+  countParallelPairs, countRightAngles, sidesParallel, sidesPerpendicular, angleType,
+  QUAD_OF, diagonalsEqual, diagonalsPerpendicular
 } from './mathQuestions';
 import { mathCategories } from './mathCategories';
 
@@ -131,5 +132,106 @@ test('place value: expanded forms and number words describe the same number', ()
     const q = generateMathQuestion('mPlaceValue');
     if (q.label === 'פילוג' && q.expr.includes('+')) expect(valueOf(q.expr)).toBe(valueOf(q.answer));
     if (q.label === 'פילוג' && q.answer.includes('+')) expect(valueOf(q.answer)).toBe(valueOf(q.expr));
+  }
+});
+
+// ---------- שברים על ישר המספרים: הציור מתאים לתשובה ----------
+const lineValue = (v) => {
+  const perWhole = Number(Object.keys(v.labels).find(k => v.labels[k] === '1'));
+  return v.arrow / perWhole;
+};
+
+test('fractions on the number line: the arrow points at the answer', () => {
+  let which = 0, pick = 0, between = 0;
+  for (let i = 0; i < 3000; i++) {
+    const q = generateMathQuestion('mFractionLine');
+    const where = JSON.stringify(q);
+    if (q.visual && q.visual.arrow !== undefined) {
+      which++;
+      expect([where, Math.abs(lineValue(q.visual) - valueOf(q.answer)) < 1e-9]).toEqual([where, true]);
+      // אף מסיח לא שווה בערכו לתשובה
+      q.options.filter(o => o !== q.answer).forEach(o => {
+        expect([where, o, Math.abs(valueOf(o) - valueOf(q.answer)) > 1e-9]).toEqual([where, o, true]);
+      });
+    }
+    if (q.optionVisuals) {
+      pick++;
+      const target = valueOf(q.answer);
+      q.options.forEach(o => {
+        const hit = Math.abs(lineValue(q.optionVisuals[o]) - target) < 1e-9;
+        expect([where, o, hit]).toEqual([where, o, o === q.answer]);
+      });
+    }
+    if (q.label === 'בין אילו שלמים?') {
+      between++;
+      const [, n, d] = q.prompt.match(/(\d+)\/(\d+)/).map(Number);
+      const [, lo, hi] = q.answer.match(/בין (\d+) ל-(\d+)/).map(Number);
+      expect([where, lo < n / d && n / d < hi]).toEqual([where, true]);
+    }
+    if (q.label === 'קרוב ל-0 או ל-1?') {
+      const v = valueOf(q.prompt.match(/\d+\/\d+/)[0]);
+      const expected = v < 0.5 ? 'ל-0' : v > 0.5 ? 'ל-1' : 'בדיוק באמצע';
+      expect([where, q.answer]).toEqual([where, expected]);
+    }
+  }
+  expect(which).toBeGreaterThan(100);
+  expect(pick).toBeGreaterThan(100);
+  expect(between).toBeGreaterThan(50);
+});
+
+// ---------- משפחת המרובעים: השמות והאלכסונים מתאימים לציור ----------
+const sideLength = (shape, i) => {
+  const p = shape.points;
+  const a = p[i];
+  const b = p[(i + 1) % p.length];
+  return Math.hypot(b[0] - a[0], b[1] - a[1]);
+};
+const nameFromGeometry = (shape) => {
+  const pairs = countParallelPairs(shape);
+  if (pairs === 1) return 'טרפז';
+  if (pairs !== 2) return 'אחר';
+  const right = countRightAngles(shape) === 4;
+  const lengths = [0, 1, 2, 3].map(i => sideLength(shape, i));
+  const allEqual = Math.max(...lengths) - Math.min(...lengths) < 1;
+  if (right) return allEqual ? 'ריבוע' : 'מלבן';
+  return countRightAngles(shape) === 0 ? 'מקבילית' : 'אחר';
+};
+
+test('every quadrilateral in the family questions is drawn as its name says', () => {
+  Object.entries(QUAD_OF).forEach(([key, name]) => {
+    expect([key, nameFromGeometry(SHAPES[key])]).toEqual([key, name]);
+  });
+});
+
+test('diagonals: equal / perpendicular exactly where the rules say, and clearly so in the drawing', () => {
+  expect(diagonalsEqual(SHAPES.square)).toBe(true);
+  expect(diagonalsEqual(SHAPES.rectangle)).toBe(true);
+  expect(diagonalsEqual(SHAPES.rectangle2)).toBe(true);
+  expect(diagonalsEqual(SHAPES.parallelogram2)).toBe(false);
+  expect(diagonalsPerpendicular(SHAPES.square)).toBe(true);
+  expect(diagonalsPerpendicular(SHAPES.rectangle)).toBe(false);
+  expect(diagonalsPerpendicular(SHAPES.rectangle2)).toBe(false);
+  expect(diagonalsPerpendicular(SHAPES.parallelogram2)).toBe(false);
+  // "לא מאונכים" / "לא שווים" - רואים את זה בעין, לא רק בחישוב
+  ['rectangle', 'rectangle2', 'parallelogram2'].forEach(key => {
+    const [a, b, c, d] = SHAPES[key].points;
+    const u = [c[0] - a[0], c[1] - a[1]];
+    const v = [d[0] - b[0], d[1] - b[1]];
+    const cos = Math.abs(u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v));
+    const angle = (Math.acos(cos) * 180) / Math.PI; // הזווית החדה בין האלכסונים
+    expect([key, angle < 70]).toEqual([key, true]);
+  });
+  const [a, b, c, d] = SHAPES.parallelogram2.points;
+  expect(Math.hypot(c[0] - a[0], c[1] - a[1]) / Math.hypot(d[0] - b[0], d[1] - b[1])).toBeGreaterThan(1.3);
+});
+
+test('quadrilateral questions about drawn diagonals match the geometry', () => {
+  for (let i = 0; i < 2000; i++) {
+    const q = generateMathQuestion('mQuadrilaterals');
+    if (q.label !== 'האלכסונים') continue;
+    const key = Object.keys(SHAPES).find(k => SHAPES[k].points === q.visual.points);
+    const yes = q.prompt.includes('שווים') ? diagonalsEqual(SHAPES[key]) : diagonalsPerpendicular(SHAPES[key]);
+    expect([q.prompt, key, q.answer]).toEqual([q.prompt, key, yes ? 'כן' : 'לא']);
+    expect(q.visual.diagonals).toBe(true);
   }
 });

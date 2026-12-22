@@ -1,6 +1,6 @@
-// נושאי התרגול בחשבון - לפי רשימת הנושאים למבחן של צוות המתמטיקה (כיתה ה', 08.11.2026)
+// נושאי התרגול בחשבון - לפי רשימת הנושאים למבחן של צוות המתמטיקה (כיתה ה', 27.12.2026)
 
-export const MATH_EXAM_DATE = new Date('2026-11-08T08:00:00');
+export const MATH_EXAM_DATE = new Date('2026-12-27T08:00:00');
 
 export const mathCategories = [
   // ----- מספרים טבעיים -----
@@ -96,6 +96,15 @@ export const mathCategories = [
     section: 'שברים'
   },
   {
+    id: 'mFractionLine',
+    title: '🎯 שברים על ישר המספרים',
+    name: 'שברים על ישר המספרים',
+    description: 'איזה שבר מסמן החץ?',
+    color: 'cyan.700',
+    emoji: '🎯',
+    section: 'שברים'
+  },
+  {
     id: 'mFractionWords',
     title: '🍫 שאלות מילוליות בשברים',
     name: 'שאלות מילוליות בשברים',
@@ -130,6 +139,15 @@ export const mathCategories = [
     description: 'כמה ריבועים בפנים, וכמה מסביב',
     color: 'green.600',
     emoji: '🟩',
+    section: 'גאומטריה'
+  },
+  {
+    id: 'mQuadrilaterals',
+    title: '🔶 משפחת המרובעים ואלכסונים',
+    name: 'משפחת המרובעים ואלכסונים',
+    description: 'מקבילית, מלבן וריבוע - והאלכסונים שלהם',
+    color: 'pink.600',
+    emoji: '🔶',
     section: 'גאומטריה'
   },
   {

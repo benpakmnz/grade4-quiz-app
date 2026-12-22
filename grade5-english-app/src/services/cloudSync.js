@@ -5,6 +5,7 @@ import { db } from './firebase';
 import { capMistakes } from '../utils/mistakeLimits';
 import { DB_ROOT } from './env';
 import { emailToUsername } from '../utils/username';
+import { applyResetsToStats, doneResets, allResetIds } from '../utils/statsResets';
 
 // כל המפתחות שמרכיבים את ההתקדמות של הילד/ה
 export const PROGRESS_KEYS = [
@@ -20,7 +21,8 @@ export const PROGRESS_KEYS = [
   'english_lessonsSeen',
   'english_mistakes',
   'english_resetBackup',
-  'english_escapeRooms'
+  'english_escapeRooms',
+  'english_statsResets'
 ];
 
 const OWNER_KEY = 'english_owner';         // ה-uid שהנתונים המקומיים שייכים לו
@@ -90,8 +92,9 @@ export const mergeProgress = (cloud = {}, local = {}) => {
   merged.english_questionCount = String(num(cloud.english_questionCount) + num(local.english_questionCount));
   merged.english_streak = String(Math.max(num(cloud.english_streak), num(local.english_streak)));
 
-  const cs = parse(cloud.english_categoryStats, {});
-  const ls = parse(local.english_categoryStats, {});
+  // סטטיסטיקה מלפני איפוס (לקראת מבחן חדש) לא נכנסת לחיבור
+  const cs = applyResetsToStats(parse(cloud.english_categoryStats, {}), doneResets(cloud.english_statsResets));
+  const ls = applyResetsToStats(parse(local.english_categoryStats, {}), doneResets(local.english_statsResets));
   const stats = {};
   new Set([...Object.keys(cs), ...Object.keys(ls)]).forEach(id => {
     stats[id] = {
@@ -100,6 +103,9 @@ export const mergeProgress = (cloud = {}, local = {}) => {
     };
   });
   merged.english_categoryStats = JSON.stringify(stats);
+  merged.english_statsResets = JSON.stringify(allResetIds([
+    ...doneResets(cloud.english_statsResets), ...doneResets(local.english_statsResets)
+  ]));
 
   const unionBy = (a, b, key) => {
     const seen = new Set();
